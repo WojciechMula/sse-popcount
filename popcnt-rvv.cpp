@@ -13,9 +13,9 @@ std::uint64_t popcnt_rvv_lookup(const uint8_t* data, const size_t n) {
 
     std::uint64_t result = 0;
 
-    const size_t vl = __riscv_vsetvlmax_e16m1();
+    const size_t vl32 = __riscv_vsetvlmax_e32m1();
 
-    const vuint16m1_t zero = __riscv_vmv_v_x_u16m1(0, vl);
+    const vuint32m1_t zero = __riscv_vmv_v_x_u32m1(0, vl32);
 
     // 2. process input in chunks
     const uint8_t* end = data + n;
@@ -43,8 +43,12 @@ std::uint64_t popcnt_rvv_lookup(const uint8_t* data, const size_t n) {
         }
 
         { // update the main counter
-            vuint16m1_t tmp = __riscv_vwredsumu(vcounter, zero, vl);
-            const uint16_t tmp0 = __riscv_vmv_x(tmp);
+            const size_t half_vl = vl / 2;
+            const vuint8m4_t lo = __riscv_vget_v_u8m8_u8m4(vcounter, 0);
+            const vuint8m4_t hi = __riscv_vget_v_u8m8_u8m4(vcounter, 1);
+            const vuint16m8_t sum16 = __riscv_vwaddu_vv_u16m8(lo, hi, half_vl);
+            const vuint32m1_t tmp = __riscv_vwredsumu_vs_u16m8_u32m1(sum16, zero, half_vl);
+            const uint32_t tmp0 = __riscv_vmv_x_s_u32m1_u32(tmp);
             result += uint64_t(tmp0);
         }
     }
